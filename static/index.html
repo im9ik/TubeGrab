@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>TubeGrab – YouTube Video & Audio Downloader</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --line:#2a2f3a;
+    --text:#e8eaf0; --muted:#9aa3b2; --accent:#ff3b3b; --accent2:#ff6a3d; --ok:#2ecc71;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Segoe UI,system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text)}
+  header{padding:28px 20px 8px;text-align:center}
+  .logo{font-size:30px;font-weight:800;letter-spacing:-.5px}
+  .logo span{color:var(--accent)}
+  header p{color:var(--muted);margin:6px 0 0}
+  main{max-width:980px;margin:0 auto;padding:20px}
+  .search{display:flex;gap:10px;background:var(--panel);padding:10px;border-radius:14px;border:1px solid var(--line)}
+  .search input{flex:1;background:transparent;border:0;outline:0;color:var(--text);font-size:16px;padding:10px 12px}
+  button{cursor:pointer;border:0;border-radius:10px;font-weight:600;font-size:14px;padding:11px 18px;color:#fff;background:var(--panel2)}
+  button:hover{filter:brightness(1.15)}
+  button:disabled{opacity:.5;cursor:default}
+  .primary{background:linear-gradient(135deg,var(--accent),var(--accent2))}
+  .ghost{background:transparent;border:1px solid var(--line);color:var(--muted)}
+  .status{margin:14px 4px;color:var(--muted);min-height:20px}
+  .status.err{color:#ff7b7b}
+  .spinner{display:inline-block;width:14px;height:14px;border:2px solid var(--muted);border-top-color:transparent;border-radius:50%;animation:spin .8s linear infinite;vertical-align:-2px;margin-right:6px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .card{display:none;background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+  .meta{display:flex;gap:18px;padding:18px;flex-wrap:wrap}
+  .meta img{width:300px;max-width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;background:#000}
+  .meta h2{margin:0 0 8px;font-size:20px;line-height:1.3}
+  .meta .sub{color:var(--muted);font-size:14px;line-height:1.8}
+  .tabs{display:flex;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .tab{flex:1;background:transparent;border-radius:0;padding:14px;color:var(--muted);border-bottom:3px solid transparent}
+  .tab.active{color:var(--text);border-bottom-color:var(--accent);background:var(--panel2)}
+  .pane{display:none;padding:14px 18px 20px}
+  .pane.active{display:block}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:var(--panel2)}
+  .row .q{font-weight:700}
+  .row .info{color:var(--muted);font-size:13px;margin-left:10px}
+  .badge{font-size:11px;padding:2px 7px;border-radius:6px;background:var(--accent);margin-left:8px;vertical-align:2px}
+
+  .reels{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
+  .reel{background:var(--panel2);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+  .reel img{width:100%;aspect-ratio:9/16;object-fit:cover;background:#000;cursor:pointer}
+  .reel .t{font-size:13px;padding:8px 10px 4px;line-height:1.35;height:48px;overflow:hidden}
+  .reel .v{font-size:12px;color:var(--muted);padding:0 10px 6px}
+  .reel .btns{display:flex;gap:6px;padding:0 8px 10px}
+  .reel .btns button{flex:1;padding:8px 4px;font-size:12px}
+
+  .sec{font-size:16px;margin:6px 0 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .opts{display:flex;gap:14px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:13px;margin-bottom:14px}
+  select,.tin{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:13px}
+  .tin{width:80px;text-align:center}
+  .player{display:none;margin-bottom:14px;border-radius:12px;overflow:hidden;background:#000}
+  .player iframe{width:100%;aspect-ratio:16/9;border:0;display:block}
+  .clips{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;margin-bottom:18px}
+  .clip{background:var(--panel2);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .clip .th{position:relative;cursor:pointer}
+  .clip .th img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}
+  .clip .th span{position:absolute;right:6px;bottom:6px;background:#000c;padding:2px 7px;border-radius:5px;font-size:12px}
+  .clip .th b{position:absolute;inset:0;display:grid;place-items:center;font-size:34px;opacity:0;transition:.2s;background:#0006}
+  .clip .th:hover b{opacity:1}
+  .clip .r{padding:8px 10px 2px;font-size:13px}
+  .clip .r small{color:var(--muted)}
+  .clip .btns{display:flex;gap:6px;padding:8px}
+  .clip .btns button{flex:1;padding:8px 4px;font-size:12px}
+  .custom{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 14px;border:1px dashed var(--line);border-radius:10px;margin-bottom:22px;font-size:13px;color:var(--muted)}
+  hr{border:0;border-top:1px solid var(--line);margin:8px 0 16px}
+  #downloads{margin-top:22px}
+  #downloads h3{font-size:15px;color:var(--muted);margin:0 0 10px}
+  .dl{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:8px}
+  .dl .top{display:flex;justify-content:space-between;gap:10px;font-size:14px}
+  .dl .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dl .st{color:var(--muted);white-space:nowrap}
+  .bar{height:6px;background:var(--line);border-radius:4px;margin-top:8px;overflow:hidden}
+  .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .3s}
+  .dl.done .bar i{background:var(--ok)}
+  footer{color:var(--muted);font-size:12px;text-align:center;padding:30px 20px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Tube<span>Grab</span></div>
+  <p>Paste a YouTube link → choose quality → download video, music or Shorts/Reels</p>
+</header>
+
+<main>
+  <div class="search">
+    <input id="url" placeholder="Paste YouTube / Shorts / Instagram Reel link here..." autocomplete="off" />
+    <button class="ghost" id="pasteBtn" title="Paste from clipboard">📋 Paste</button>
+    <button class="primary" id="goBtn">Get Video</button>
+  </div>
+  <div class="status" id="status"></div>
+
+  <section class="card" id="card">
+    <div class="meta">
+      <img id="thumb" alt="" />
+      <div>
+        <h2 id="title"></h2>
+        <div class="sub" id="sub"></div>
+      </div>
+    </div>
+    <div class="tabs">
+      <button class="tab active" data-pane="videoPane">🎬 Video</button>
+      <button class="tab" data-pane="audioPane">🎵 Music / Audio</button>
+      <button class="tab" data-pane="reelsPane">📱 Reels / Shorts</button>
+    </div>
+    <div class="pane active" id="videoPane"></div>
+    <div class="pane" id="audioPane"></div>
+    <div class="pane" id="reelsPane"></div>
+  </section>
+
+  <section id="downloads"></section>
+</main>
+
+<footer>For personal use only. Download only videos you own or have permission to download, and respect YouTube's Terms of Service and copyright.
+  <div style="margin-top:10px;font-size:14px;color:var(--text)">Created by <b style="color:var(--accent)">Nik (Imnik)</b> ❤️</div>
+</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+let current = null;      // info of current video
+let reelsLoadedFor = null;
+
+function setStatus(msg, type){
+  $("status").className = "status" + (type === "err" ? " err" : "");
+  $("status").innerHTML = type === "load" ? `<span class="spinner"></span>${msg}` : msg;
+}
+async function api(path, body){
+  const r = await fetch(path, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+  const j = await r.json();
+  if(!r.ok) throw new Error(j.error || "Request failed");
+  return j;
+}
+const fmtViews = n => n == null ? "" : n >= 1e6 ? (n/1e6).toFixed(1)+"M views" : n >= 1e3 ? (n/1e3).toFixed(1)+"K views" : n+" views";
+const esc = s => (s ?? "").toString().replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+$("pasteBtn").onclick = async () => {
+  try { $("url").value = (await navigator.clipboard.readText()).trim(); fetchInfo(); }
+  catch { $("url").focus(); setStatus("Press Ctrl+V to paste the link."); }
+};
+$("goBtn").onclick = () => fetchInfo();
+$("url").addEventListener("keydown", e => { if(e.key === "Enter") fetchInfo(); });
+$("url").addEventListener("paste", () => setTimeout(fetchInfo, 50));   // auto-fetch after paste
+
+document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
+  document.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x === t));
+  document.querySelectorAll(".pane").forEach(p => p.classList.toggle("active", p.id === t.dataset.pane));
+  if(t.dataset.pane === "reelsPane") loadReels();
+});
+
+let fetching = false;
+async function fetchInfo(urlOverride){
+  const url = (urlOverride || $("url").value).trim();
+  if(!url || fetching) return;
+  if(urlOverride) $("url").value = url;
+  fetching = true; $("goBtn").disabled = true;
+  setStatus("Reading video details...", "load");
+  try{
+    const info = await api("/api/info", {url});
+    current = info; reelsLoadedFor = null;
+    renderInfo(info);
+    setStatus("");
+    window.scrollTo({top:0, behavior:"smooth"});
+  }catch(e){ setStatus(e.message, "err"); }
+  finally{ fetching = false; $("goBtn").disabled = false; }
+}
+
+function renderInfo(info){
+  $("card").style.display = "block";
+  $("thumb").src = info.thumbnail || "";
+  $("title").textContent = info.title || "";
+  $("sub").innerHTML = [
+    info.uploader && `👤 ${esc(info.uploader)}`,
+    info.duration && `⏱ ${esc(info.duration)}`,
+    info.views != null && `👁 ${fmtViews(info.views)}`,
+    info.extractor && `🌐 ${esc(info.extractor)}`
+  ].filter(Boolean).join("<br>");
+
+  $("videoPane").innerHTML = info.videos.length
+    ? info.videos.map((v,i) => `
+      <div class="row">
+        <div><span class="q">${esc(v.label)}</span>${i===0?'<span class="badge">BEST</span>':""}
+          <span class="info">MP4${v.fps?` · ${v.fps}fps`:""}${v.size?` · ~${v.size}`:""}</span></div>
+        <button class="primary" onclick="startDownload('video','${v.height}')">⬇ Download</button>
+      </div>`).join("")
+    : `<div class="row"><div><span class="q">Best available</span></div>
+        <button class="primary" onclick="startDownload('video','best')">⬇ Download</button></div>`;
+
+  $("audioPane").innerHTML = info.audios.map((a,i) => `
+    <div class="row">
+      <div><span class="q">${esc(a.label)}</span>${i===0?'<span class="badge">BEST</span>':""}</div>
+      <button class="primary" onclick="startDownload('audio','${a.id}')">⬇ Download</button>
+    </div>`).join("");
+
+  renderClips(info);
+  // if user is on the reels tab already, reload channel shorts
+  if(document.querySelector(".tab.active").dataset.pane === "reelsPane") loadReels();
+}
+
+// ---------- Best reels cut from THIS video ----------
+const toSec = t => { const p = String(t).trim().split(":").map(Number); if(p.some(isNaN)) return NaN; return p.reduce((a,b)=>a*60+b,0); };
+const toTime = s => { s = Math.floor(s); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60;
+  return (h ? h + ":" + String(m).padStart(2,"0") : m) + ":" + String(x).padStart(2,"0"); };
+
+function renderClips(info){
+  const isYT = (info.extractor || "").toLowerCase().startsWith("youtube");
+  const hl = info.highlights || [];
+  const qOpts = (info.videos.length ? info.videos.map(v => v.height).filter(h => h <= 1080) : [720])
+    .map((h,i) => `<option value="${h}" ${i===0?"selected":""}>${h}p</option>`).join("");
+  const dur = info.duration_sec || 0;
+  $("reelsPane").innerHTML = `
+    <div class="sec">✂️ <b>Best reels from this video</b></div>
+    <div class="opts">
+      <label><input type="checkbox" id="vertical" checked> 📱 Vertical 9:16 (Reels / Shorts / Status)</label>
+      <label>Quality <select id="clipQ">${qOpts}</select></label>
+    </div>
+    <div class="player" id="player"></div>
+    ${hl.length ? `<div class="clips">${hl.map((c,i) => `
+      <div class="clip">
+        <div class="th" onclick="previewClip(${i})" title="Preview">
+          <img src="${esc(info.thumbnail)}" loading="lazy"><span>${esc(c.label)}</span><b>▶</b>
+        </div>
+        <div class="r">Reel ${i+1} · ${esc(c.reason)}${c.score!=null?` <small>(${c.score}% replay)</small>`:""}</div>
+        <div class="btns">
+          <button class="primary" onclick="downloadClip(${c.start},${c.end},'video')">⬇ Download Reel</button>
+          <button onclick="downloadClip(${c.start},${c.end},'audio')">🎵 MP3</button>
+        </div>
+      </div>`).join("")}</div>`
+      : `<div class="status">This video is too short to cut into reels — download it from the Video tab.</div>`}
+    <div class="custom">
+      ✍️ <b style="color:var(--text)">Make your own reel:</b>
+      from <input class="tin" id="cs" value="0:00"> to <input class="tin" id="ce" value="${toTime(Math.min(30, dur))}">
+      <small>(video length ${toTime(dur)})</small>
+      ${isYT ? `<button class="ghost" onclick="previewCustom()">▶ Preview</button>` : ""}
+      <button class="primary" onclick="downloadCustom()">⬇ Download Reel</button>
+    </div>
+    <hr>
+    <div id="channelShorts"><div class="status">More Shorts from this channel load here...</div></div>`;
+  window._clips = hl; window._isYT = isYT;
+}
+
+function showPlayer(start, end){
+  if(!_isYT){ setStatus("Preview is available for YouTube links only."); return; }
+  const p = $("player");
+  p.style.display = "block";
+  p.innerHTML = `<iframe allow="autoplay; encrypted-media" allowfullscreen
+    src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(current.id)}?start=${Math.floor(start)}&end=${Math.ceil(end)}&autoplay=1&rel=0"></iframe>`;
+  p.scrollIntoView({behavior:"smooth", block:"center"});
+}
+function previewClip(i){ showPlayer(_clips[i].start, _clips[i].end); }
+function readCustom(){
+  const s = toSec($("cs").value), e = toSec($("ce").value);
+  if(isNaN(s) || isNaN(e) || e <= s){ alert("Enter times like 1:20 and 1:50 (end after start)."); return null; }
+  return [s, Math.min(e, current.duration_sec || e)];
+}
+function previewCustom(){ const r = readCustom(); if(r) showPlayer(r[0], r[1]); }
+function downloadCustom(){ const r = readCustom(); if(r) downloadClip(r[0], r[1], "video"); }
+function downloadClip(start, end, kind){
+  const vertical = $("vertical").checked;
+  const quality = kind === "audio" ? "mp3-320" : $("clipQ").value;
+  startDownload(kind, quality, null, {start, end, vertical},
+    `✂️ ${toTime(start)}–${toTime(end)}${kind==="video" ? (vertical ? " · 9:16 reel" : "") : " · MP3"}`);
+}
+
+// ---------- Shorts from the same channel ----------
+async function loadReels(){
+  if(!current || reelsLoadedFor === current.webpage_url) return;
+  reelsLoadedFor = current.webpage_url;
+  const box = $("channelShorts");
+  box.innerHTML = `<div class="status"><span class="spinner"></span>Loading Shorts from ${esc(current.uploader || "this channel")}...</div>`;
+  try{
+    const r = await api("/api/reels", {url: current.webpage_url, channel_url: current.channel_url});
+    if(!r.reels.length){ box.innerHTML = `<div class="status">This channel has no Shorts.</div>`; return; }
+    window._reels = r.reels;
+    box.innerHTML = `<div class="sec">📱 <b>More Shorts from ${esc(r.channel)}</b> <small style="color:var(--muted)">(${r.reels.length}) · click a thumbnail to see all qualities</small></div>
+      <div class="reels">${r.reels.map((x,i) => `
+        <div class="reel">
+          <img src="${esc(x.thumbnail)}" loading="lazy" onclick="fetchInfo(_reels[${i}].url)" title="Show all qualities" />
+          <div class="t">${esc(x.title)}</div>
+          <div class="v">${fmtViews(x.views)}</div>
+          <div class="btns">
+            <button class="primary" onclick="startDownload('video','1080',_reels[${i}])">🎬 Video</button>
+            <button onclick="startDownload('audio','mp3-320',_reels[${i}])">🎵 MP3</button>
+          </div>
+        </div>`).join("")}</div>`;
+  }catch(e){
+    reelsLoadedFor = null;
+    box.innerHTML = `<div class="status err">${esc(e.message)}</div>`;
+  }
+}
+
+// Save the finished file to the computer (works in every browser)
+function saveFile(job_id){
+  const a = document.createElement("a");
+  a.href = `/api/file/${job_id}`;
+  a.download = "";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+async function startDownload(kind, quality, item, clip, extraLabel){
+  const src = item || current;
+  const url = src.url || src.webpage_url;
+  const label = `${src.title || "video"} — ${extraLabel || (kind === "audio" ? quality.toUpperCase() : (quality === "best" ? "best" : quality + "p"))}`;
+  setStatus("⬇ Download started — see progress below. The file saves automatically when ready.");
+  setTimeout(() => $("downloads").scrollIntoView({behavior:"smooth", block:"start"}), 100);
+  if(!$("downloads").querySelector("h3")) $("downloads").innerHTML = "<h3>Downloads</h3>";
+  const el = document.createElement("div");
+  el.className = "dl";
+  el.innerHTML = `<div class="top"><div class="name">${esc(label)}</div><div class="st">Starting...</div></div><div class="bar"><i></i></div>`;
+  $("downloads").querySelector("h3").after(el);
+  const st = el.querySelector(".st"), bar = el.querySelector(".bar i");
+  try{
+    const {job_id} = await api("/api/download", {url, kind, quality, clip});
+    const timer = setInterval(async () => {
+      try{
+        const j = await (await fetch(`/api/progress/${job_id}`)).json();
+        bar.style.width = (j.percent || 0) + "%";
+        if(j.status === "downloading") st.textContent = `${j.percent}%${j.speed ? " · " + j.speed : ""}${j.eta != null ? " · " + j.eta + "s left" : ""}`;
+        else if(j.status === "processing") st.textContent = "Processing (merging / converting)...";
+        else if(j.status === "done"){
+          clearInterval(timer);
+          el.classList.add("done");
+          st.innerHTML = `✅ Saved · <button class="primary" style="padding:5px 10px;font-size:12px" onclick="saveFile('${job_id}')">💾 Save again</button>`;
+          saveFile(job_id);   // auto-save to Downloads folder
+        } else if(j.status === "error"){
+          clearInterval(timer);
+          st.textContent = "❌ " + (j.error || "Failed");
+          st.style.color = "#ff7b7b";
+        }
+      }catch{}
+    }, 800);
+  }catch(e){ st.textContent = "❌ " + e.message; }
+}
+</script>
+</body>
+</html>

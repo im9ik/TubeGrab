@@ -1,0 +1,16 @@
+# downloaded / temporary files
+downloads/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+
+# editor / tools
+.claude/
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
