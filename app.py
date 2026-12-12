@@ -30,6 +30,25 @@ def base_opts():
     return {"quiet": True, "no_warnings": True, "noplaylist": True}
 
 
+BLOCKED_HINTS = ("failed to extract any player response", "sign in to confirm",
+                 "not a bot", "http error 429", "precondition check failed")
+
+
+def friendly_error(e, prefix="Could not read this link"):
+    msg = str(e).replace("ERROR: ", "")
+    if any(h in msg.lower() for h in BLOCKED_HINTS):
+        return ("YouTube is blocking this server right now (it limits downloads from cloud "
+                "hosting). Please try again in a few minutes, or run TubeGrab on your own "
+                "computer with 'python app.py', where it works fully.")
+    if "unsupported url" in msg.lower():
+        return "This link is not supported. Please paste a YouTube, Shorts or Instagram Reel link."
+    if "private video" in msg.lower():
+        return "This video is private."
+    if "video unavailable" in msg.lower():
+        return "This video is unavailable (deleted, blocked in this country, or age-restricted)."
+    return f"{prefix}: {msg[:250]}"
+
+
 def human_size(num):
     if not num:
         return None
@@ -137,7 +156,7 @@ def api_info():
         with yt_dlp.YoutubeDL(base_opts()) as ydl:
             info = ydl.extract_info(url, download=False)
     except Exception as e:  # noqa: BLE001
-        return jsonify(error=f"Could not read this link: {str(e)[:300]}"), 400
+        return jsonify(error=friendly_error(e)), 400
 
     formats = info.get("formats") or []
     best_audio_size = 0
@@ -225,7 +244,7 @@ def api_reels():
     except Exception as e:  # noqa: BLE001
         if "does not have a shorts tab" in str(e):
             return jsonify(channel="", reels=[])
-        return jsonify(error=f"Could not load reels: {str(e)[:300]}"), 400
+        return jsonify(error=friendly_error(e, "Could not load reels")), 400
 
     reels = []
     for e in tab.get("entries") or []:
@@ -309,7 +328,7 @@ def run_job(job_id, url, kind, quality, clip=None):
                                 file=path, filename=os.path.basename(path))
     except Exception as e:  # noqa: BLE001
         with JOBS_LOCK:
-            JOBS[job_id].update(status="error", error=str(e)[:300])
+            JOBS[job_id].update(status="error", error=friendly_error(e, "Download failed"))
 
 
 @app.post("/api/download")

@@ -4,9 +4,13 @@ FROM python:3.12-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
+# Deno: JavaScript runtime that yt-dlp needs to read YouTube pages
+COPY --from=denoland/deno:bin /deno /usr/local/bin/deno
+
 WORKDIR /app
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt gunicorn
+# -U so every build gets the newest yt-dlp (YouTube changes often)
+RUN pip install --no-cache-dir -U -r requirements.txt gunicorn
 
 COPY . .
 
